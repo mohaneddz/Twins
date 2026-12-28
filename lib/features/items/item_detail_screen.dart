@@ -406,7 +406,8 @@ class _ItemTags extends ConsumerWidget {
     final attached = ref.watch(itemTagsProvider(itemId)).valueOrNull ?? const [];
     final catalog = ref.watch(tagsProvider(spaceId)).valueOrNull;
     final ids = {for (final t in attached) t.id};
-    final tags = catalog == null ? attached : catalog.where((t) => ids.contains(t.id)).toList()
+    // Always a copy: the loading fallback is a const list, which can't be sorted.
+    final tags = [...(catalog == null ? attached : catalog.where((t) => ids.contains(t.id)))]
       ..sort((a, b) => a.name.compareTo(b.name));
     if (tags.isEmpty) return const SizedBox.shrink();
     return Padding(
