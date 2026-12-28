@@ -34,6 +34,20 @@ class TwinsTag {
     return close;
   }
 
+  /// Carries [selected] names across a catalog change: a renamed tag takes its
+  /// new name and a deleted one drops out, so saving can't bring the old name
+  /// back. Names that were never in the catalog stay.
+  static Set<String> follow(Iterable<String> selected, List<TwinsTag> before, List<TwinsTag> after) {
+    final current = {for (final tag in after) tag.id: tag.name};
+    final result = <String>{};
+    for (final name in selected) {
+      final old = find(before, name);
+      final next = old == null ? name : current[old.id];
+      if (next != null) result.add(next);
+    }
+    return result;
+  }
+
   factory TwinsTag.fromJson(Map<String, dynamic> json) => TwinsTag(
         id: json['id'] as String,
         spaceId: json['space_id'] as String,
