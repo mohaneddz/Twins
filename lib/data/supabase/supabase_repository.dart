@@ -371,6 +371,10 @@ class SupabaseTwinsRepository implements TwinsRepository {
   }
 
   @override
+  Future<void> renameTag(String tagId, String name) =>
+      supa.from('tags').update({'name': name}).eq('id', tagId);
+
+  @override
   Future<void> deleteTag(String tagId) => supa.from('tags').delete().eq('id', tagId);
 
   static const _tagPalette = [

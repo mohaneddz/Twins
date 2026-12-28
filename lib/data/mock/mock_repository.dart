@@ -420,6 +420,15 @@ class MockTwinsRepository implements TwinsRepository {
   }
 
   @override
+  Future<void> renameTag(String tagId, String name) async {
+    await _delay();
+    final i = _tags.indexWhere((t) => t.id == tagId);
+    if (i < 0) return;
+    _tags[i] = TwinsTag(id: tagId, spaceId: _tags[i].spaceId, name: name, color: _tags[i].color);
+    _tagsController.add(null);
+  }
+
+  @override
   Future<void> deleteTag(String tagId) async {
     await _delay();
     _tags.removeWhere((t) => t.id == tagId);

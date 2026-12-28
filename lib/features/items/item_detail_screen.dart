@@ -191,7 +191,7 @@ class _ItemDetailBody extends ConsumerWidget {
                           const SizedBox(height: 4),
                           Text(item.description!, style: TwinsTypography.body(Colors.white70)),
                         ],
-                        _ItemTags(itemId: item.id),
+                        _ItemTags(itemId: item.id, spaceId: item.spaceId),
                         const SizedBox(height: TwinsSpacing.md),
                         membersAsync.when(
                           data: (members) {
@@ -396,11 +396,18 @@ class _ItemDetailBody extends ConsumerWidget {
 /// tag. Renders nothing until the item has tags.
 class _ItemTags extends ConsumerWidget {
   final String itemId;
-  const _ItemTags({required this.itemId});
+  final String spaceId;
+  const _ItemTags({required this.itemId, required this.spaceId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tags = ref.watch(itemTagsProvider(itemId)).valueOrNull ?? const [];
+    // The item's tag stream only fires when its links change, so names come
+    // from the catalog to follow a rename or delete made on the other phone.
+    final attached = ref.watch(itemTagsProvider(itemId)).valueOrNull ?? const [];
+    final catalog = ref.watch(tagsProvider(spaceId)).valueOrNull;
+    final ids = {for (final t in attached) t.id};
+    final tags = catalog == null ? attached : catalog.where((t) => ids.contains(t.id)).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
     if (tags.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: TwinsSpacing.sm),
