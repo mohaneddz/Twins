@@ -77,7 +77,7 @@ Future<void> showEditFolderSheet(BuildContext context, WidgetRef ref, TwinsFolde
     context: context,
     title: 'Edit folder',
     child: StatefulBuilder(
-      builder: (context, setState) => Column(
+      builder: (sheetContext, setState) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TwinsInput(hint: 'Folder name', controller: controller),
@@ -92,14 +92,30 @@ Future<void> showEditFolderSheet(BuildContext context, WidgetRef ref, TwinsFolde
           PrimaryButton(
             label: 'Save',
             onPressed: () async {
-              if (controller.text.trim().isEmpty) return;
-              await ref.read(repositoryProvider).updateFolder(folder.copyWith(
-                    name: controller.text.trim(),
-                    color: selectedColor,
-                    icon: selectedIcon,
+              final name = controller.text.trim();
+              if (name.isEmpty) return;
+              String? failure;
+              try {
+                // Only what changed here goes on top of the folder as it is
+                // now, so the other twin's edits made meanwhile survive.
+                final repo = ref.read(repositoryProvider);
+                final latest = await repo.getFolder(folder.id);
+                if (latest == null) {
+                  failure = 'That folder was deleted.';
+                } else {
+                  await repo.updateFolder(latest.copyWith(
+                    name: name == folder.name ? null : name,
+                    color: selectedColor == folder.color ? null : selectedColor,
+                    icon: selectedIcon == folder.icon ? null : selectedIcon,
                   ));
-              ref.invalidate(folderByIdProvider(folder.id));
-              if (context.mounted) Navigator.of(context).pop();
+                  ref.invalidate(folderByIdProvider(folder.id));
+                }
+              } catch (_) {
+                failure = "Couldn't save the folder. Try again.";
+              }
+              if (!sheetContext.mounted) return;
+              Navigator.of(sheetContext).pop();
+              if (failure != null && context.mounted) showTwinsToast(context, failure, isError: true);
             },
           ),
         ],
