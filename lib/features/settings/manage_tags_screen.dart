@@ -35,13 +35,28 @@ class _ManageTagsScreenState extends ConsumerState<ManageTagsScreen> {
     super.dispose();
   }
 
-  Future<void> _add(String spaceId, int existingCount) async {
+  Future<void> _add(String spaceId, List<TwinsTag> tags) async {
     final name = TwinsTag.cleanName(_controller.text);
     if (name.isEmpty) return;
+    if (TwinsTag.find(tags, name) != null) {
+      showTwinsToast(context, '#$name already exists');
+      return;
+    }
     setState(() => _adding = true);
-    await ref.read(repositoryProvider).createTag(spaceId, name, _palette[existingCount % _palette.length]);
-    _controller.clear();
+    await _attempt("Couldn't add that tag. Try again.", () async {
+      await ref.read(repositoryProvider).createTag(spaceId, name, _palette[tags.length % _palette.length]);
+      _controller.clear();
+    });
     if (mounted) setState(() => _adding = false);
+  }
+
+  /// Offline, or the other twin took the name first: say so.
+  Future<void> _attempt(String failure, Future<void> Function() change) async {
+    try {
+      await change();
+    } catch (_) {
+      if (mounted) showTwinsToast(context, failure, isError: true);
+    }
   }
 
   Future<void> _rename(TwinsTag tag, List<TwinsTag> tags) async {
@@ -68,8 +83,10 @@ class _ManageTagsScreenState extends ConsumerState<ManageTagsScreen> {
       showTwinsToast(context, '#$name already exists');
       return;
     }
-    await ref.read(repositoryProvider).renameTag(tag.id, name);
-    _refresh(tag.spaceId);
+    await _attempt("Couldn't rename that tag. Try again.", () async {
+      await ref.read(repositoryProvider).renameTag(tag.id, name);
+      _refresh(tag.spaceId);
+    });
   }
 
   Future<void> _delete(TwinsTag tag) async {
@@ -79,8 +96,10 @@ class _ManageTagsScreenState extends ConsumerState<ManageTagsScreen> {
       message: 'It is removed from every saved item. The items themselves stay.',
     );
     if (!confirmed || !mounted) return;
-    await ref.read(repositoryProvider).deleteTag(tag.id);
-    _refresh(tag.spaceId);
+    await _attempt("Couldn't delete that tag. Try again.", () async {
+      await ref.read(repositoryProvider).deleteTag(tag.id);
+      _refresh(tag.spaceId);
+    });
   }
 
   void _refresh(String spaceId) {
@@ -120,7 +139,7 @@ class _ManageTagsScreenState extends ConsumerState<ManageTagsScreen> {
                   ),
                   const SizedBox(width: TwinsSpacing.sm),
                   IconButton.filled(
-                    onPressed: _adding ? null : () => _add(space.id, tags.length),
+                    onPressed: _adding ? null : () => _add(space.id, tags),
                     icon: const Icon(PhosphorIconsBold.plus),
                   ),
                 ],
