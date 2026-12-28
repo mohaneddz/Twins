@@ -43,7 +43,7 @@ The original design mockups are in [design/](design/).
 ## Features
 
 - **Share from anywhere**: "We're Twins!" sits in Android's Direct Share row. Links arrive clean, with a preview, an AI description (Groq, optionally looking at video frames) and suggested tags.
-- **Folders and search**: items can live in several folders; long-press to select many; search covers text, tags and folder names.
+- **Folders and search**: items can live in several folders; long-press to select many; search covers text, tags and folder names. Each folder's name, icon and colour can be changed, and renaming or deleting a tag in Settings applies to every saved item.
 - **Shared calendar**: plans with times or all-day, notes, a linked saved item and reminders that ring on both phones. Calling one off tells your twin.
 - **Chat**: several threads, swipe to reply, plan cards, auto-naming, and commands: `/plan movie night fri 8pm !1h`, `/remind`, `/today`, `/week`, `/next`, `/cancel`, `/help`.
 - **Your own colour**: Miku, Sakura, Lavender, Sky or Peach recolours the app and its icon.
