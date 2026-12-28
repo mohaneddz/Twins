@@ -36,7 +36,7 @@ class _ManageTagsScreenState extends ConsumerState<ManageTagsScreen> {
   }
 
   Future<void> _add(String spaceId, int existingCount) async {
-    final name = _clean(_controller.text);
+    final name = TwinsTag.cleanName(_controller.text);
     if (name.isEmpty) return;
     setState(() => _adding = true);
     await ref.read(repositoryProvider).createTag(spaceId, name, _palette[existingCount % _palette.length]);
@@ -62,9 +62,9 @@ class _ManageTagsScreenState extends ConsumerState<ManageTagsScreen> {
         ],
       ),
     );
-    final name = _clean(entered ?? '');
+    final name = TwinsTag.cleanName(entered ?? '');
     if (!mounted || name.isEmpty || name == tag.name) return;
-    if (tags.any((t) => t.name == name)) {
+    if (tags.any((t) => t.id != tag.id && TwinsTag.cleanName(t.name) == name)) {
       showTwinsToast(context, '#$name already exists');
       return;
     }
@@ -89,8 +89,6 @@ class _ManageTagsScreenState extends ConsumerState<ManageTagsScreen> {
     ref.invalidate(itemTagsProvider);
     ref.invalidate(searchResultsProvider);
   }
-
-  static String _clean(String raw) => raw.trim().toLowerCase().replaceFirst(RegExp(r'^#+'), '').trim();
 
   @override
   Widget build(BuildContext context) {

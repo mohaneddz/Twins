@@ -444,23 +444,21 @@ class MockTwinsRepository implements TwinsRepository {
 
   @override
   Future<List<TwinsTag>> ensureTags(String spaceId, List<String> names) async {
-    final clean = <String>{
-      for (final n in names)
-        if (n.trim().isNotEmpty) n.trim().toLowerCase(),
-    }.toList();
-    final result = <TwinsTag>[];
+    final result = <String, TwinsTag>{};
     var created = false;
-    for (final n in clean) {
-      var tag = _tags.firstWhereOrNull((t) => t.name.toLowerCase() == n);
+    for (final n in names) {
+      final clean = TwinsTag.cleanName(n);
+      if (clean.isEmpty) continue;
+      var tag = TwinsTag.find(_tags, n);
       if (tag == null) {
-        tag = TwinsTag(id: _uuid.v4(), spaceId: spaceId, name: n, color: Color(_tagPalette[_tags.length % _tagPalette.length]));
+        tag = TwinsTag(id: _uuid.v4(), spaceId: spaceId, name: clean, color: Color(_tagPalette[_tags.length % _tagPalette.length]));
         _tags.add(tag);
         created = true;
       }
-      result.add(tag);
+      result[tag.id] = tag;
     }
     if (created) _tagsController.add(null);
-    return result;
+    return result.values.toList();
   }
 
   @override

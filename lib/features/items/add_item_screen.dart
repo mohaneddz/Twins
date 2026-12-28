@@ -9,6 +9,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../data/ai/tag_suggester.dart';
 import '../../data/models/item.dart';
 import '../../data/models/item_type.dart';
+import '../../data/models/tag.dart';
 import '../../data/supabase/link_metadata_service.dart';
 import '../../state/auth_providers.dart';
 import '../../state/ai_vision_provider.dart';
@@ -160,8 +161,8 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
         ],
       ),
     );
-    final clean = name?.trim().toLowerCase();
-    if (clean != null && clean.isNotEmpty) setState(() => _selectedTags.add(clean));
+    final clean = TwinsTag.cleanName(name ?? '');
+    if (clean.isNotEmpty) setState(() => _selectedTags.add(clean));
   }
 
   void _detectFromUrl(String input) {

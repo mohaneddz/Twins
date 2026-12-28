@@ -383,18 +383,19 @@ class SupabaseTwinsRepository implements TwinsRepository {
 
   @override
   Future<List<TwinsTag>> ensureTags(String spaceId, List<String> names) async {
-    final clean = <String>{
+    final wanted = [
       for (final n in names)
-        if (n.trim().isNotEmpty) n.trim().toLowerCase(),
-    }.toList();
-    if (clean.isEmpty) return const [];
+        if (TwinsTag.cleanName(n).isNotEmpty) n,
+    ];
+    if (wanted.isEmpty) return const [];
 
     final existing = (await supa.from('tags').select().eq('space_id', spaceId) as List)
         .map((r) => TwinsTag.fromJson(r as Map<String, dynamic>))
         .toList();
-    final byName = {for (final t in existing) t.name.toLowerCase(): t};
-
-    final toCreate = clean.where((n) => !byName.containsKey(n)).toList();
+    final toCreate = {
+      for (final n in wanted)
+        if (TwinsTag.find(existing, n) == null) TwinsTag.cleanName(n),
+    }.toList();
     if (toCreate.isNotEmpty) {
       // Runs as a security-definer RPC - see migration 0013's header comment
       // (same RLS-on-INSERT bug as createSpace/createInvite in 0012).
@@ -403,15 +404,16 @@ class SupabaseTwinsRepository implements TwinsRepository {
         'p_names': toCreate,
         'p_colors': [
           for (var i = 0; i < toCreate.length; i++)
-            '0x${_tagPalette[(byName.length + i) % _tagPalette.length].toRadixString(16).padLeft(8, '0').toUpperCase()}',
+            '0x${_tagPalette[(existing.length + i) % _tagPalette.length].toRadixString(16).padLeft(8, '0').toUpperCase()}',
         ],
       }) as List;
-      for (final r in rows) {
-        final t = TwinsTag.fromJson(r as Map<String, dynamic>);
-        byName[t.name.toLowerCase()] = t;
-      }
+      existing.addAll(rows.map((r) => TwinsTag.fromJson(r as Map<String, dynamic>)));
     }
-    return [for (final n in clean) if (byName[n] != null) byName[n]!];
+    // Deduplicated: two spellings of one tag would break item_tags' primary key.
+    return {
+      for (final n in wanted)
+        if (TwinsTag.find(existing, n) case final tag?) tag.id: tag,
+    }.values.toList();
   }
 
   @override
