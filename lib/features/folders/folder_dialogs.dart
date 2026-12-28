@@ -13,7 +13,11 @@ import '../../widgets/twins_bottom_sheet.dart';
 import '../../widgets/twins_input.dart';
 import '../../theme/palette.dart';
 
-const _folderEmojis = ['📁', '😂', '✨', '🌍', '📦', '📚', '💚', '🎬', '🍔', '🏡'];
+const _folderEmojis = [
+  '📁', '😂', '✨', '🌍', '📦', '📚', '💚', '🎬', '🍔', '🏡',
+  '🎵', '🎮', '✈️', '🛍️', '👗', '💄', '🐱', '🌸', '☕', '🍰',
+  '🏋️', '🎨', '💡', '📝', '💌', '🎁', '⭐', '🔥', '🌙', '💻',
+];
 
 Future<void> showCreateFolderSheet(
   BuildContext context,
@@ -34,36 +38,11 @@ Future<void> showCreateFolderSheet(
         children: [
           TwinsInput(hint: 'Folder name', controller: nameController),
           const SizedBox(height: TwinsSpacing.md),
-          Wrap(
-            spacing: 10,
-            children: _folderEmojis
-                .map((e) => GestureDetector(
-                      onTap: () => setState(() => selectedIcon = e),
-                      child: CircleAvatar(
-                        radius: 18,
-                        backgroundColor: selectedIcon == e ? context.twins.accent.withValues(alpha: 0.25) : Colors.transparent,
-                        child: Text(e, style: const TextStyle(fontSize: 18)),
-                      ),
-                    ))
-                .toList(),
-          ),
-          const SizedBox(height: TwinsSpacing.md),
-          Wrap(
-            spacing: 10,
-            children: TwinsColors.folderPalette
-                .map((c) => GestureDetector(
-                      onTap: () => setState(() => selectedColor = c),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: c,
-                          shape: BoxShape.circle,
-                          border: selectedColor == c ? Border.all(color: TwinsColors.navy, width: 2) : null,
-                        ),
-                      ),
-                    ))
-                .toList(),
+          _FolderLookPicker(
+            icon: selectedIcon,
+            color: selectedColor,
+            onIcon: (e) => setState(() => selectedIcon = e),
+            onColor: (c) => setState(() => selectedColor = c),
           ),
           const SizedBox(height: TwinsSpacing.lg),
           PrimaryButton(
@@ -89,28 +68,97 @@ Future<void> showCreateFolderSheet(
   );
 }
 
-Future<void> showRenameFolderSheet(BuildContext context, WidgetRef ref, TwinsFolder folder) async {
+Future<void> showEditFolderSheet(BuildContext context, WidgetRef ref, TwinsFolder folder) async {
   final controller = TextEditingController(text: folder.name);
+  var selectedColor = folder.color;
+  var selectedIcon = folder.icon;
+
   await showTwinsBottomSheet(
     context: context,
-    title: 'Rename folder',
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TwinsInput(hint: 'Folder name', controller: controller),
-        const SizedBox(height: TwinsSpacing.lg),
-        PrimaryButton(
-          label: 'Save',
-          onPressed: () async {
-            if (controller.text.trim().isEmpty) return;
-            await ref.read(repositoryProvider).updateFolder(folder.copyWith(name: controller.text.trim()));
-            ref.invalidate(folderByIdProvider(folder.id));
-            if (context.mounted) Navigator.of(context).pop();
-          },
-        ),
-      ],
+    title: 'Edit folder',
+    child: StatefulBuilder(
+      builder: (context, setState) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TwinsInput(hint: 'Folder name', controller: controller),
+          const SizedBox(height: TwinsSpacing.md),
+          _FolderLookPicker(
+            icon: selectedIcon,
+            color: selectedColor,
+            onIcon: (e) => setState(() => selectedIcon = e),
+            onColor: (c) => setState(() => selectedColor = c),
+          ),
+          const SizedBox(height: TwinsSpacing.lg),
+          PrimaryButton(
+            label: 'Save',
+            onPressed: () async {
+              if (controller.text.trim().isEmpty) return;
+              await ref.read(repositoryProvider).updateFolder(folder.copyWith(
+                    name: controller.text.trim(),
+                    color: selectedColor,
+                    icon: selectedIcon,
+                  ));
+              ref.invalidate(folderByIdProvider(folder.id));
+              if (context.mounted) Navigator.of(context).pop();
+            },
+          ),
+        ],
+      ),
     ),
   );
+}
+
+class _FolderLookPicker extends StatelessWidget {
+  final String icon;
+  final Color color;
+  final ValueChanged<String> onIcon;
+  final ValueChanged<Color> onColor;
+
+  const _FolderLookPicker({required this.icon, required this.color, required this.onIcon, required this.onColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final e in {..._folderEmojis, icon})
+              GestureDetector(
+                onTap: () => onIcon(e),
+                child: CircleAvatar(
+                  radius: 18,
+                  backgroundColor: icon == e ? context.twins.accent.withValues(alpha: 0.25) : Colors.transparent,
+                  child: Text(e, style: const TextStyle(fontSize: 18)),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: TwinsSpacing.md),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final c in {...TwinsColors.folderPalette, color})
+              GestureDetector(
+                onTap: () => onColor(c),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: c,
+                    shape: BoxShape.circle,
+                    border: color == c ? Border.all(color: context.twins.textPrimary, width: 2) : null,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// Files [items] into any number of folders. A row is ticked when every item
@@ -234,11 +282,11 @@ Future<void> showFolderOptionsSheet(BuildContext context, WidgetRef ref, TwinsFo
           },
         ),
         ListTile(
-          leading: const Icon(Icons.drive_file_rename_outline),
-          title: const Text('Rename'),
+          leading: const Icon(Icons.edit_outlined),
+          title: const Text('Edit name, icon and colour'),
           onTap: () {
             Navigator.of(context).pop();
-            showRenameFolderSheet(context, ref, folder);
+            showEditFolderSheet(context, ref, folder);
           },
         ),
         ListTile(
