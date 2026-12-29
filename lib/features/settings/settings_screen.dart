@@ -183,7 +183,7 @@ class SettingsScreen extends ConsumerWidget {
           _SettingsGroup(children: [
             _SettingsTile(icon: PhosphorIconsRegular.question, label: 'Help center', onTap: () => context.push('/settings/help')),
             _SettingsTile(icon: PhosphorIconsRegular.info, label: 'About ¡Twins!', onTap: () => _showAbout(context)),
-            const _SettingsTile(icon: PhosphorIconsRegular.tag, label: 'Version', trailing: Text('1.0.0')),
+            const _SettingsTile(icon: PhosphorIconsRegular.tag, label: 'Version', trailing: Text('1.1.0')),
           ]),
           const SizedBox(height: TwinsSpacing.lg),
           const _SectionLabel('Clear data'),
