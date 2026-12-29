@@ -101,6 +101,7 @@ abstract class TwinsRepository {
   /// "Manage tags" screen edits).
   Stream<List<TwinsTag>> watchTags(String spaceId);
   Future<TwinsTag> createTag(String spaceId, String name, int colorValue);
+  Future<void> renameTag(String tagId, String name);
   Future<void> deleteTag(String tagId);
 
   /// Resolves [names] to tag rows in the space's catalog, creating any that

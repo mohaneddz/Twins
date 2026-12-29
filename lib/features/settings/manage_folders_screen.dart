@@ -4,6 +4,7 @@ import '../../state/auth_providers.dart';
 import '../../state/data_providers.dart';
 import '../../theme/spacing.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/folder_glyph.dart';
 import '../folders/folder_dialogs.dart';
 
 class ManageFoldersScreen extends ConsumerWidget {
@@ -17,20 +18,30 @@ class ManageFoldersScreen extends ConsumerWidget {
       body: spaceAsync.when(
         data: (space) {
           if (space == null) return const SizedBox.shrink();
-          final foldersAsync = ref.watch(foldersProvider(FolderQuery(space.id, null)));
+          final foldersAsync = ref.watch(allFoldersProvider(space.id));
           return foldersAsync.when(
             data: (folders) {
               if (folders.isEmpty) {
                 return const EmptyState(emoji: '📁', title: 'No folders yet');
               }
+              final tree = folderTree(folders);
               return ListView.separated(
                 padding: const EdgeInsets.all(TwinsSpacing.lg),
-                itemCount: folders.length,
+                itemCount: tree.length,
                 separatorBuilder: (_, __) => const SizedBox(height: TwinsSpacing.xs),
                 itemBuilder: (context, index) {
-                  final folder = folders[index];
+                  final (folder, depth) = tree[index];
                   return ListTile(
-                    leading: Text(folder.icon, style: const TextStyle(fontSize: 22)),
+                    contentPadding: EdgeInsets.only(left: depth * 20.0),
+                    leading: SizedBox(
+                      width: 46,
+                      height: 38,
+                      child: FolderGlyph(
+                        color: folder.color,
+                        bodyPadding: EdgeInsets.zero,
+                        child: Center(child: Text(folder.icon, style: const TextStyle(fontSize: 16))),
+                      ),
+                    ),
                     title: Text(folder.name),
                     subtitle: Text('${folder.itemCount} items'),
                     trailing: IconButton(

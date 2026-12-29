@@ -9,6 +9,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../../data/ai/tag_suggester.dart';
 import '../../data/models/item.dart';
 import '../../data/models/item_type.dart';
+import '../../data/models/tag.dart';
 import '../../data/supabase/link_metadata_service.dart';
 import '../../state/auth_providers.dart';
 import '../../state/ai_vision_provider.dart';
@@ -87,6 +88,29 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     super.dispose();
   }
 
+  void _followCatalog(List<TwinsTag> before, List<TwinsTag> after) {
+    final next = TwinsTag.follow(_selectedTags, before, after);
+    setState(() {
+      _selectedTags
+        ..clear()
+        ..addAll(next);
+    });
+  }
+
+  /// Re-reads the catalog just before saving. A delete made on the other phone
+  /// may never have reached this one, and saving would recreate the tag.
+  Future<void> _refreshSelectedTags(String spaceId) async {
+    if (_selectedTags.isEmpty) return;
+    final before = ref.read(tagsProvider(spaceId)).valueOrNull;
+    if (before == null) return;
+    try {
+      final after = await ref.refresh(tagsProvider(spaceId).future).timeout(const Duration(seconds: 4));
+      if (mounted) _followCatalog(before, after);
+    } catch (_) {
+      // Keep the selection as it is; the save itself reports being offline.
+    }
+  }
+
   /// The AI-tagging UI shared by every add mode: a live chip picker over the
   /// space's tag catalog (∪ anything the AI proposed or the user typed), with a
   /// re-run "Suggest" affordance and an "add tag" prompt. Selection is stored in
@@ -160,8 +184,8 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
         ],
       ),
     );
-    final clean = name?.trim().toLowerCase();
-    if (clean != null && clean.isNotEmpty) setState(() => _selectedTags.add(clean));
+    final clean = TwinsTag.cleanName(name ?? '');
+    if (clean.isNotEmpty) setState(() => _selectedTags.add(clean));
   }
 
   void _detectFromUrl(String input) {
@@ -209,9 +233,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
     if (title.isEmpty && note.isEmpty && url.isEmpty) return;
 
     final space = ref.read(currentSpaceProvider).valueOrNull;
-    final catalog = space == null
-        ? const <String>[]
-        : (ref.read(tagsProvider(space.id)).valueOrNull ?? const []).map((t) => t.name).toList();
+    final sent = space == null ? const <TwinsTag>[] : ref.read(tagsProvider(space.id)).valueOrNull ?? const <TwinsTag>[];
 
     final platform = url.isNotEmpty ? detectLink(url).platform.name : null;
 
@@ -222,18 +244,28 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       content: note,
       url: url.isEmpty ? null : url,
       platform: platform,
-      catalog: catalog,
+      catalog: [for (final t in sent) t.name],
     );
     if (!mounted) return;
     setState(() {
       _suggestingTags = false;
       // Only ADD suggestions; respect anything the user already toggled.
-      _selectedTags.addAll(suggested);
+      // The catalog may have changed while the suggestion was on its way.
+      final now = space == null ? null : ref.read(tagsProvider(space.id)).valueOrNull;
+      _selectedTags.addAll(now == null ? suggested : TwinsTag.follow(suggested, sent, now));
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final spaceId = ref.watch(currentSpaceProvider).valueOrNull?.id;
+    if (spaceId != null) {
+      ref.listen(tagsProvider(spaceId), (previous, next) {
+        final before = previous?.valueOrNull;
+        final after = next.valueOrNull;
+        if (before != null && after != null) _followCatalog(before, after);
+      });
+    }
     return Scaffold(
       appBar: AppBar(
         elevation: 0,
@@ -569,6 +601,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
         onProgress: (p) => setState(() => _uploadProgress = p),
       );
 
+      await _refreshSelectedTags(space.id);
       final title = _titleController.text.trim().isEmpty ? (_pickedFileName ?? 'Untitled') : _titleController.text.trim();
       final isImage = _detectedType == ItemType.image || _detectedType == ItemType.gif;
 
@@ -616,6 +649,7 @@ class _AddItemScreenState extends ConsumerState<AddItemScreen> {
       if (draft.sourceUrl != null && thumbnailUrl != null && thumbnailUrl.startsWith('http')) {
         thumbnailUrl = await repo.rehostImage(spaceId: space.id, url: thumbnailUrl) ?? thumbnailUrl;
       }
+      await _refreshSelectedTags(space.id);
       final created = await repo.createItem(TwinsItem(
             id: '',
             spaceId: space.id,
